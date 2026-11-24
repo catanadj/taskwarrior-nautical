@@ -429,7 +429,7 @@ def _build_rich_panel(
                 continue
             value_raw = "" if v is None else str(v)
             try:
-                value_text = Text.from_markup(value_raw)
+                value_text = Text.from_markup(value_raw, emoji=False)
             except MarkupError:
                 value_text = Text(value_raw)
             marker_text = Text(marker)
@@ -444,7 +444,7 @@ def _build_rich_panel(
         label_text.append(str(k))
         value_raw = "" if v is None else str(v)
         try:
-            value_text = Text.from_markup(value_raw)
+            value_text = Text.from_markup(value_raw, emoji=False)
         except MarkupError:
             value_text = Text(value_raw)
         lk = str(k).lower()

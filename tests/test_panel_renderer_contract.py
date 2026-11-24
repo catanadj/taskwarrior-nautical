@@ -74,6 +74,21 @@ class PanelRendererContractTests(unittest.TestCase):
 
         self.assertIn("[broken] value", output.getvalue())
 
+    def test_rich_panel_preserves_anchor_text_that_matches_emoji_shortcodes(self) -> None:
+        from rich.console import Console
+
+        output = StringIO()
+        panel = ui._build_rich_panel(
+            "Invalid Chain",
+            [("Message", "Invalid anchor (expr: y:moon:full + y:dec)")],
+            kind="error",
+            themes=None,
+        )
+        Console(file=output, width=100, color_system=None).print(panel)
+
+        self.assertIn("y:moon:full + y:dec", output.getvalue())
+        self.assertNotIn("y🌔full", output.getvalue())
+
     def test_rich_panel_does_not_hide_unexpected_markup_failures(self) -> None:
         from rich.text import Text
 

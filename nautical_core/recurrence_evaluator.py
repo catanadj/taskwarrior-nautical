@@ -358,13 +358,17 @@ class RecurrenceEvaluator:
 
     def project_cp(self, base_utc: datetime, link_no: int) -> datetime:
         """Project a CP link from an existing UTC due instant."""
+        interval = self.cp_interval_for_link(link_no)
+        if interval is None:
+            raise ValueError(f"Unable to resolve CP interval for link {link_no}.")
+        return self.project_cp_interval(base_utc, interval)
+
+    def project_cp_interval(self, base_utc: datetime, interval: timedelta) -> datetime:
+        """Project a CP interval from an existing UTC due instant."""
         if not isinstance(base_utc, datetime):
             raise TypeError("CP projection requires a datetime base.")
         if base_utc.tzinfo is None or base_utc.utcoffset() is None:
             raise ValueError("CP projection requires a timezone-aware UTC datetime.")
-        interval = self.cp_interval_for_link(link_no)
-        if interval is None:
-            raise ValueError(f"Unable to resolve CP interval for link {link_no}.")
         base_utc = base_utc.astimezone(timezone.utc)
         if interval.total_seconds() % 86400 == 0 and self.timezone is not None:
             local = self.to_local(base_utc)

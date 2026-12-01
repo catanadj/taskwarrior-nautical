@@ -157,11 +157,17 @@ def _timeline_future_cp_items(
     cap_no: int | None,
     max_iterations: int,
     evaluator: RecurrenceEvaluator,
+    dtparse: Callable[[object], datetime | None],
 ) -> list[TimelineItem]:
     cp_str = str(task.get("cp") or "")
     tokens = evaluator.cp_tokens
     if not tokens:
         return []
+    adaptive_interval = None
+    if len(tokens) == 1 and tokens[0].get("kind") in {"avg", "median"}:
+        end_dt = dtparse(task.get("end"))
+        if end_dt is not None and child_due_utc > end_dt:
+            adaptive_interval = child_due_utc - end_dt
     cp_tokens = [p.strip() for p in cp_str.split(",")]
     show_interval = len(tokens) > 1 or any(t.get("kind") == "rand" for t in tokens)
     items: list[TimelineItem] = []
@@ -172,11 +178,15 @@ def _timeline_future_cp_items(
         if iterations >= max_iterations:
             break
         iterations += 1
-        td = evaluator.cp_interval_for_link(fut_no)
+        td = adaptive_interval or evaluator.cp_interval_for_link(fut_no)
         if td is None:
             break
         fut_no += 1
-        fut_dt = evaluator.project_cp(fut_dt, fut_no - 1)
+        fut_dt = (
+            evaluator.project_cp_interval(fut_dt, adaptive_interval)
+            if adaptive_interval is not None
+            else evaluator.project_cp(fut_dt, fut_no - 1)
+        )
         if cap_no is not None and fut_no > cap_no:
             break
         meta: dict[str, Any] = {"is_future": True}
@@ -723,6 +733,7 @@ def timeline_lines(
                     cap_no=cap_no,
                     max_iterations=projection.max_iterations,
                     evaluator=evaluator,
+                    dtparse=projection.dtparse,
                 )
             )
         else:

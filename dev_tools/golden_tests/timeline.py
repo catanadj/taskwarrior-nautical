@@ -107,6 +107,41 @@ def test_hook_on_modify_timeline_cp_sequence_labels_future_intervals():
     )
 
 
+def test_hook_on_modify_timeline_adaptive_cp_reuses_known_interval():
+    """Adaptive CP timelines should carry the resolved interval into later rows."""
+    hook = find_hook_file("on-modify.nautical")
+    mod = load_hook_module(hook, "_nautical_on_modify_adaptive_cp_timeline_test")
+    if not hasattr(mod, "_timeline_lines"):
+        raise AssertionError("on-modify hook does not expose _timeline_lines; cannot validate adaptive CP timeline.")
+    setattr(mod, "_collect_prev_two", lambda _task: [])
+    child_due_utc = datetime(2026, 1, 13, 10, 0, tzinfo=timezone.utc)
+    for cp in ("avg(5)", "median(5)"):
+        task = {
+            "uuid": "00000000-0000-4000-8000-000000000226",
+            "description": f"hook test on-modify {cp} timeline",
+            "cp": cp,
+            "link": 3,
+            "end": "20260110T100000Z",
+            "due": "20260110T090000Z",
+        }
+        lines = call_with_supported_kwargs(
+            mod._timeline_lines,
+            kind="cp",
+            task=task,
+            child_due_utc=child_due_utc,
+            child_short="0000abcd",
+            dnf=None,
+            next_count=2,
+            cap_no=None,
+            cur_no=3,
+        )
+        txt = strip_markup("\n".join(lines))
+        expect(
+            txt.count("➔ 3d") == 3,
+            f"{cp} timeline should reuse the resolved three-day interval for each gap: {txt}",
+        )
+
+
 def test_hook_on_modify_timeline_cp_random_labels_selected_intervals():
     """cp random timelines should display the selected interval for each future row."""
     hook = find_hook_file("on-modify.nautical")
@@ -462,6 +497,7 @@ def test_hook_on_modify_timeline_shows_anchor_side_omit_file_dates_in_merged_str
 TESTS = (
     test_hook_on_modify_timeline_multitime_includes_all_slots,
     test_hook_on_modify_timeline_cp_sequence_labels_future_intervals,
+    test_hook_on_modify_timeline_adaptive_cp_reuses_known_interval,
     test_hook_on_modify_timeline_cp_random_labels_selected_intervals,
     test_hook_on_modify_timeline_marks_omitted_anchor_slots,
     test_hook_on_modify_merged_timeline_marks_projection_failures,

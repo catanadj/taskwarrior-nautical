@@ -13,7 +13,7 @@ import unittest
 
 GOLDEN_MODULE = "dev_tools.nautical_golden_tests"
 EXPECTED_GOLDEN_REGISTRY_ORDER_SHA256 = (
-    "cbd69c8c7e907a0a51da940b2f3bddb299b16005d41654bc65c381ad18568fbb"
+    "199604fffb3526349e810b6b639f615a944eb621fc7560e2883d56ad8a2dc6a7"
 )
 GOLDEN_ACCEPTANCE_DOMAIN_MARKERS = (
     (
@@ -59,8 +59,8 @@ EXPECTED_GOLDEN_ACCEPTANCE_DOMAINS = {
         "3f231d13386fde51907b43f62cd02da910cccfd81438f6dda155f3db77cc59d2",
     ),
     "recurrence and hook integration": (
-        70,
-        "fdd7f76d965855247c268ea83a79165b9f2314e8e8b639f236c7936fcd9bcaeb",
+        71,
+        "9e64fa20e8b4443d3d7d8450a88e4d5359e0816352390c0d5958f4e48ac67549",
     ),
     "storage and filesystem safety": (
         1,
@@ -1274,6 +1274,7 @@ class GoldenRegistryIntegrityTests(unittest.TestCase):
         expected = (
             "test_hook_on_modify_timeline_multitime_includes_all_slots",
             "test_hook_on_modify_timeline_cp_sequence_labels_future_intervals",
+            "test_hook_on_modify_timeline_adaptive_cp_reuses_known_interval",
             "test_hook_on_modify_timeline_cp_random_labels_selected_intervals",
             "test_hook_on_modify_timeline_marks_omitted_anchor_slots",
             "test_hook_on_modify_merged_timeline_marks_projection_failures",
@@ -1748,7 +1749,7 @@ class GoldenRegistryIntegrityTests(unittest.TestCase):
         timeline = importlib.import_module("dev_tools.golden_tests.timeline")
         scheduling = importlib.import_module("dev_tools.golden_tests.scheduling")
         self.assertEqual(len(top_level), 0)
-        self.assertEqual(len(registered), 133)
+        self.assertEqual(len(registered), 134)
         self.assertEqual(len(operator.TESTS), 14)
         self.assertEqual(len(configuration.TESTS), 3)
         self.assertEqual(len(installer.TESTS), 9)
@@ -1757,7 +1758,7 @@ class GoldenRegistryIntegrityTests(unittest.TestCase):
         self.assertEqual(len(lifecycle.TESTS), 31)
         self.assertEqual(len(reconcile.TESTS), 9)
         self.assertEqual(len(storage.TESTS), 1)
-        self.assertEqual(len(timeline.TESTS), 9)
+        self.assertEqual(len(timeline.TESTS), 10)
         self.assertEqual(len(scheduling.TESTS), 13)
         self.assertEqual(len(RETIRED_CHARACTERIZATION_TESTS), 0)
         self.assertEqual(len(MIGRATED_DIRECT_CONTRACT_TESTS), 731)

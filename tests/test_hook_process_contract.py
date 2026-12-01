@@ -483,10 +483,12 @@ class HookProcessContractTests(HookSubprocessFixture):
             "scheduled": "20270101T090000Z",
         }
         new = dict(old, description="Testing A:w:mon")
+        config = Path(self.taskdata) / "config-nautical.toml"
+        config.write_text("enable_uda_aliases = true\n", encoding="utf-8")
         process = self.run_hook(
             "on-modify.nautical",
             json.dumps(old, ensure_ascii=False) + "\n" + json.dumps(new, ensure_ascii=False),
-            extra_environment={"NO_COLOR": "1"},
+            extra_environment={"NO_COLOR": "1", "NAUTICAL_CONFIG": str(config)},
         )
 
         self.assertNotEqual(process.returncode, 0)

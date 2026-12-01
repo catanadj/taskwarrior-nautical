@@ -51,8 +51,8 @@ class BootstrapContractTests(unittest.TestCase):
         result = self.run_bootstrap("--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         source = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertIn('DEFAULT_VERSION="v7.7.4"', source)
-        self.assertIn("(default: v7.7.4)", result.stdout)
+        self.assertIn('DEFAULT_VERSION="v7.7.3"', source)
+        self.assertIn("(default: v7.7.3)", result.stdout)
 
     def test_missing_option_values_fail_before_external_commands(self) -> None:
         for option in ("--version", "--taskdata", "--launcher-path", "--hooks-dir"):

@@ -1633,19 +1633,31 @@ def main(
     outcome_groups: list[list[tuple[RecoveryResult, str]]] = []
     processed_slots: set[tuple[str, int]] = set()
     ambiguous_slots = IntegrityRecoveryService.ambiguous_candidate_slots(candidates)
+    wave_preflight_available = True
     if configuration_status == "valid":
         hydration_started = time.perf_counter()
         try:
             lifecycle_service.preflight_wave(candidates)
         except Exception as exc:
-            configuration_status = "unavailable"
-            configuration_drift_reason = f"wave child-slot evidence unavailable: {type(exc).__name__}: {exc}"
+            wave_preflight_available = False
+            if os.environ.get("NAUTICAL_DIAG") == "1":
+                print(
+                    "[nautical] reconcile wave preflight deferred; "
+                    f"continuing per candidate: {type(exc).__name__}: {exc}",
+                    file=sys.stderr,
+                )
         stage_seconds["hydration"] += time.perf_counter() - hydration_started
     wave_results: dict[str, tuple[RecoveryResult, str]] = {}
     # A wave is useful for batching multiple independent candidates.  For a
     # single candidate it only adds a dry planning pass before the same guarded
     # application path, so keep the one-candidate case on the direct route.
-    if args.apply and len(candidates) > 1 and configuration_status == "valid" and taskdata is not None:
+    if (
+        args.apply
+        and len(candidates) > 1
+        and configuration_status == "valid"
+        and wave_preflight_available
+        and taskdata is not None
+    ):
         wave_plans: dict[str, tuple[RecoveryPlanResult, str]] = {}
         planning_started = time.perf_counter()
         for parent_observation in candidates:

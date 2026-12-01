@@ -1077,7 +1077,10 @@ def main() -> None:
     composition.apply_description_uda_aliases(
         sys.modules.get(__name__, SimpleNamespace(**globals())), task
     )
-    if _PROTOCOL.task_has_native_recurrence_conflict(task):
+    protocol = _PROTOCOL
+    if protocol is None:
+        protocol = core._import_sibling("hook_protocol")
+    if protocol.task_has_native_recurrence_conflict(task):
         _fail_and_exit(
             "Recurrence conflict",
             "Taskwarrior and Nautical recurrence cannot both manage this task. Remove one recurrence definition.",

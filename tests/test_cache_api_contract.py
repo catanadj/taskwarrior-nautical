@@ -926,6 +926,7 @@ class CacheApiContractTests(unittest.TestCase):
             namespace.update(
                 _CACHE_DIR=td,
                 _CACHE_LOAD_MEM=OrderedDict(),
+                ANCHOR_CACHE_DIR_OVERRIDE=td,
                 fcntl=None,
                 os=os,
                 time=_Clock(),
@@ -1307,6 +1308,7 @@ class CacheApiContractTests(unittest.TestCase):
             namespace.update(
                 _CACHE_DIR=td,
                 _CACHE_LOAD_MEM=OrderedDict(),
+                ANCHOR_CACHE_DIR_OVERRIDE=td,
                 fcntl=lock_driver,
                 os=os,
                 time=_Clock(),

@@ -108,12 +108,49 @@ def test_hook_on_modify_timeline_cp_sequence_labels_future_intervals():
 
 
 def test_hook_on_modify_timeline_adaptive_cp_reuses_known_interval():
-    """Adaptive CP timelines should carry the resolved interval into later rows."""
+    """Adaptive CP timelines should reuse the resolved interval across later rows and DST."""
     hook = find_hook_file("on-modify.nautical")
     mod = load_hook_module(hook, "_nautical_on_modify_adaptive_cp_timeline_test")
     if not hasattr(mod, "_timeline_lines"):
         raise AssertionError("on-modify hook does not expose _timeline_lines; cannot validate adaptive CP timeline.")
     setattr(mod, "_collect_prev_two", lambda _task: [])
+    from zoneinfo import ZoneInfo
+
+    previous_tz_name = mod.core.LOCAL_TZ_NAME
+    previous_tz = mod.timezone_facade._local_timezone
+    mod.core.LOCAL_TZ_NAME = "Europe/Bucharest"
+    mod.timezone_facade._local_timezone = ZoneInfo("Europe/Bucharest")
+    try:
+        child_due_utc = datetime(2026, 3, 30, 6, 0, tzinfo=timezone.utc)
+        for cp in ("avg(5)", "median(5)"):
+            task = {
+                "uuid": "00000000-0000-4000-8000-000000000227",
+                "description": f"hook test on-modify {cp} DST timeline",
+                "cp": cp,
+                "link": 3,
+                "end": "20260327T080000Z",
+                "due": "20260327T070000Z",
+            }
+            lines = call_with_supported_kwargs(
+                mod._timeline_lines,
+                kind="cp",
+                task=task,
+                child_due_utc=child_due_utc,
+                child_short="0000abcd",
+                dnf=None,
+                next_count=2,
+                cap_no=None,
+                cur_no=3,
+            )
+            txt = strip_markup("\n".join(lines))
+            expect(
+                txt.count("➔ 2.9d") == 3,
+                f"{cp} DST timeline should repeat the known 70-hour gap: {txt}",
+            )
+    finally:
+        mod.core.LOCAL_TZ_NAME = previous_tz_name
+        mod.timezone_facade._local_timezone = previous_tz
+
     child_due_utc = datetime(2026, 1, 13, 10, 0, tzinfo=timezone.utc)
     for cp in ("avg(5)", "median(5)"):
         task = {

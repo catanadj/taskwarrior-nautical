@@ -1077,6 +1077,11 @@ def main() -> None:
     composition.apply_description_uda_aliases(
         sys.modules.get(__name__, SimpleNamespace(**globals())), task
     )
+    if _PROTOCOL.task_has_native_recurrence_conflict(task):
+        _fail_and_exit(
+            "Recurrence conflict",
+            "Taskwarrior and Nautical recurrence cannot both manage this task. Remove one recurrence definition.",
+        )
     hook_results = _module("hook_results")
     _PARSED_OBSERVATION = composition.validate_task(
         sys.modules.get(__name__, SimpleNamespace(**globals())), task

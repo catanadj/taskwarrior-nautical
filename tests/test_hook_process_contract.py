@@ -399,6 +399,80 @@ class HookProcessContractTests(HookSubprocessFixture):
         self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
         self.assertEqual(process.stdout.strip(), "ok")
 
+    def test_on_modify_rejects_native_recurrence_conflicts_in_both_transition_directions(self) -> None:
+        uuid = "00000000-0000-4000-8000-000000000845"
+        due = "20270101T090000Z"
+        nautical = {
+            "uuid": uuid,
+            "status": "pending",
+            "description": "recurrence conflict",
+            "cp": "1d",
+            "chain": "on",
+            "chainID": "conflict845",
+            "link": 1,
+            "due": due,
+        }
+        classic = {
+            "uuid": uuid,
+            "status": "recurring",
+            "description": "recurrence conflict",
+            "recur": "1d",
+            "rtype": "periodic",
+            "due": due,
+        }
+        iterative = {
+            "uuid": uuid,
+            "status": "iterative",
+            "description": "recurrence conflict",
+            "iter": "weekly",
+            "iter_type": "fixed",
+            "due": due,
+        }
+        cases = (
+            (nautical, dict(nautical, status="recurring", recur="1d", rtype="periodic")),
+            (nautical, dict(nautical, status="iterative", iter="weekly", iter_type="fixed")),
+            (classic, dict(classic, cp="1d", chain="on", chainID="conflict845", link=1)),
+            (iterative, dict(iterative, cp="1d", chain="on", chainID="conflict845", link=1)),
+        )
+        for old, new in cases:
+            with self.subTest(old_status=old["status"], new_status=new["status"]):
+                process = self.run_hook(
+                    "on-modify.nautical",
+                    json.dumps(old, ensure_ascii=False) + "\n" + json.dumps(new, ensure_ascii=False),
+                    extra_environment={"NO_COLOR": "1"},
+                )
+                self.assertNotEqual(process.returncode, 0)
+                self.assertEqual(process.stdout, "")
+                self.assertIn("Recurrence conflict", process.stderr)
+                self.assertIn("cannot both manage", process.stderr)
+                self.assertNotIn("Traceback", process.stderr)
+
+    def test_on_modify_rejects_existing_conflict_on_ordinary_edit(self) -> None:
+        old = {
+            "uuid": "00000000-0000-4000-8000-000000000846",
+            "status": "recurring",
+            "description": "before",
+            "recur": "1d",
+            "rtype": "periodic",
+            "cp": "1d",
+            "chain": "on",
+            "chainID": "conflict846",
+            "link": 1,
+            "due": "20270101T090000Z",
+        }
+        new = dict(old, description="after")
+        process = self.run_hook(
+            "on-modify.nautical",
+            json.dumps(old, ensure_ascii=False) + "\n" + json.dumps(new, ensure_ascii=False),
+            extra_environment={"NO_COLOR": "1"},
+        )
+
+        self.assertNotEqual(process.returncode, 0)
+        self.assertEqual(process.stdout, "")
+        self.assertIn("Recurrence conflict", process.stderr)
+        self.assertIn("cannot both manage", process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
+
     def test_on_modify_manual_delete_persists_chain_off(self) -> None:
         old = {
             "uuid": "00000000-0000-4000-8000-000000000422",

@@ -13,6 +13,64 @@ from tests.support.hook_process import HookSubprocessFixture
 
 
 class HookProtocolTests(HookSubprocessFixture):
+    def test_native_recurrence_conflict_requires_both_recurrence_systems(self) -> None:
+        cases = (
+            ({"status": "recurring", "recur": "1d", "rtype": "periodic", "cp": "P1D"}, True),
+            ({"status": "pending", "recur": "1d", "anchor_file": "dates.csv"}, True),
+            ({"status": "iterative", "anchor": "w:mon"}, True),
+            (
+                {
+                    "status": "pending",
+                    "iter": "weekly",
+                    "iter_type": "fixed",
+                    "scheduled": "20261130T080000Z",
+                    "cp": "P1D",
+                },
+                True,
+            ),
+            (
+                {
+                    "iter": "weekly",
+                    "iter_type": "fixed",
+                    "due": "20261130T080000Z",
+                    "anchor": "w:mon",
+                },
+                True,
+            ),
+            (
+                {
+                    "iter": "weekly",
+                    "iter_type": "fixed",
+                    "wait": "20261130T080000Z",
+                    "anchor_file": "dates.csv",
+                },
+                True,
+            ),
+            ({"status": "pending", "iter": "weekly", "iter_type": "fixed", "cp": "P1D"}, False),
+            ({"status": "recurring", "recur": "1d"}, False),
+            ({"status": "iterative", "iter": "weekly", "iter_type": "fixed"}, False),
+            ({"status": "pending", "rtype": "periodic", "cp": "P1D"}, False),
+            ({"status": "recurring", "recur": "1d", "anchor_mode": "skip"}, False),
+            ({"anchor": "w:mon"}, False),
+            (None, False),
+        )
+        for task, expected in cases:
+            with self.subTest(task=task):
+                self.assertEqual(hook_protocol.task_has_native_recurrence_conflict(task), expected)
+
+    def test_conflicting_modify_does_not_use_ordinary_fast_path(self) -> None:
+        old = {
+            "uuid": "00000000-0000-4000-8000-000000000777",
+            "status": "recurring",
+            "recur": "1d",
+            "rtype": "periodic",
+            "cp": "P1D",
+            "description": "before",
+        }
+        new = dict(old, description="after")
+
+        self.assertFalse(hook_protocol.is_safe_nautical_ordinary_modify(old, new))
+
     def test_field_detection_does_not_hide_mapping_implementation_failures(self) -> None:
         class BrokenTask(dict):
             def get(self, _field, _default=None):

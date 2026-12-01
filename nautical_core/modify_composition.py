@@ -1032,6 +1032,11 @@ def run_on_modify(host: Any) -> None:
     hook_context = capabilities.hook_context
     hook_engine = capabilities.hook_engine
     host._apply_description_uda_aliases(old, new)
+    if host._PROTOCOL.task_has_native_recurrence_conflict(new):
+        host._fail_and_exit(
+            "Recurrence conflict",
+            "Taskwarrior and Nautical recurrence cannot both manage this task. Remove one recurrence definition.",
+        )
     validation = host.core._import_sibling("hook_validation_pipeline")
     # Alias expansion mutates the canonical task mapping. Refresh the typed
     # observation so transition diffs and recurrence feedback include aliases.

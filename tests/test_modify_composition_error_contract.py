@@ -28,6 +28,9 @@ class ModifyCompositionErrorContractTests(unittest.TestCase):
             _read_two=lambda: ({}, {"chain": "on"}),
             _PARSED_OLD_OBSERVATION=None,
             _PARSED_NEW_OBSERVATION=None,
+            _PROTOCOL=SimpleNamespace(
+                task_has_native_recurrence_conflict=lambda _task: False,
+            ),
             _load_core=lambda: None,
             _apply_description_uda_aliases=lambda _old, _new: None,
             _fail_and_exit=fail_and_exit,

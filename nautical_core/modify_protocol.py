@@ -10,6 +10,9 @@ class ModifyProtocolError(ValueError):
     """Raised when the on-modify payload cannot be decoded safely."""
 
 
+_MAX_JSON_NESTING = 1000
+
+
 def task_uuid_or_empty(task: dict) -> str:
     if not isinstance(task, dict):
         return ""
@@ -50,6 +53,26 @@ def validate_single_modify_task(
 
 def decode_leading_json_objects(raw: str, max_objects: int = 2) -> tuple[list[object], int]:
     """Decode up to ``max_objects`` JSON values from a Taskwarrior stream."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in raw:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > _MAX_JSON_NESTING:
+                raise ModifyProtocolError("Invalid JSON input")
+        elif char in "]}":
+            depth = max(0, depth - 1)
+
     decoder = json.JSONDecoder()
     idx = 0
     objs: list[object] = []

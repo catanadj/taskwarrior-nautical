@@ -1011,6 +1011,7 @@ def run_on_modify(host: Any) -> None:
     alias_candidate = re.search(
         r"(?:^|\s)(?:a|af|am|o|of|cm|cu):",
         str(new.get("description") or ""),
+        re.IGNORECASE,
     ) is not None
     lifecycle = capabilities.modify_lifecycle
     has_nautical_fields = lifecycle.task_has_nautical_fields(old) or lifecycle.task_has_nautical_fields(new)

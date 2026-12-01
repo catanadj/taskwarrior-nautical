@@ -16,6 +16,7 @@ class HookProtocolTests(HookSubprocessFixture):
     def test_native_recurrence_conflict_requires_both_recurrence_systems(self) -> None:
         cases = (
             ({"status": "recurring", "recur": "1d", "rtype": "periodic", "cp": "P1D"}, True),
+            ({"status": "recurring", "cp": "P1D"}, True),
             ({"status": "pending", "recur": "1d", "anchor_file": "dates.csv"}, True),
             ({"status": "iterative", "anchor": "w:mon"}, True),
             (
@@ -183,6 +184,11 @@ class HookProtocolTests(HookSubprocessFixture):
 
         with self.assertRaisesRegex(modify_protocol.ModifyProtocolError, "Invalid JSON input"):
             modify_protocol.decode_leading_json_objects(raw)
+
+    def test_modify_json_decoder_ignores_nesting_delimiters_inside_strings(self) -> None:
+        raw = json.dumps({"description": "[" * 2000})
+
+        self.assertEqual(modify_protocol.decode_leading_json_objects(raw)[0], [json.loads(raw)])
 
     def test_modify_json_decoder_does_not_hide_unexpected_decoder_failures(self) -> None:
         with patch.object(

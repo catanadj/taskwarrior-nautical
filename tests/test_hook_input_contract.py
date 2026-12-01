@@ -229,6 +229,9 @@ class HookInputContractTests(HookSubprocessFixture):
             import io
             import json
             import sys
+            from pathlib import Path
+            sys.path.insert(0, str(Path.cwd()))
+            from nautical_core import hook_protocol
             from nautical_core.hooks import add_impl
 
             class FlushIO(io.StringIO):
@@ -241,6 +244,7 @@ class HookInputContractTests(HookSubprocessFixture):
             expected = json.loads(__EXPECTED__)
             stdout = FlushIO()
             sys.stdout = stdout
+            add_impl._PROTOCOL = hook_protocol
             add_impl.main()
             if stdout.flush_count < 1 or json.loads(stdout.getvalue()) != expected:
                 raise SystemExit(3)

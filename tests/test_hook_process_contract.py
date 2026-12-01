@@ -473,6 +473,48 @@ class HookProcessContractTests(HookSubprocessFixture):
         self.assertIn("cannot both manage", process.stderr)
         self.assertNotIn("Traceback", process.stderr)
 
+    def test_on_modify_rejects_native_iterative_conflict_from_uppercase_alias(self) -> None:
+        old = {
+            "uuid": "00000000-0000-4000-8000-000000000847",
+            "status": "iterative",
+            "description": "before",
+            "iter": "weekly",
+            "iter_type": "fixed",
+            "scheduled": "20270101T090000Z",
+        }
+        new = dict(old, description="Testing A:w:mon")
+        process = self.run_hook(
+            "on-modify.nautical",
+            json.dumps(old, ensure_ascii=False) + "\n" + json.dumps(new, ensure_ascii=False),
+            extra_environment={"NO_COLOR": "1"},
+        )
+
+        self.assertNotEqual(process.returncode, 0)
+        self.assertEqual(process.stdout, "")
+        self.assertIn("Recurrence conflict", process.stderr)
+        self.assertIn("cannot both manage", process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
+
+    def test_native_recurring_modify_with_anchor_mode_only_passes_through(self) -> None:
+        old = {
+            "uuid": "00000000-0000-4000-8000-000000000848",
+            "status": "recurring",
+            "description": "before",
+            "recur": "1d",
+            "rtype": "periodic",
+            "anchor_mode": "skip",
+        }
+        new = dict(old, description="after")
+        process = self.run_hook(
+            "on-modify.nautical",
+            json.dumps(old, ensure_ascii=False) + "\n" + json.dumps(new, ensure_ascii=False),
+            extra_environment={"NO_COLOR": "1"},
+        )
+
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertEqual(json.loads(process.stdout), new)
+        self.assertEqual(process.stderr, "")
+
     def test_on_modify_manual_delete_persists_chain_off(self) -> None:
         old = {
             "uuid": "00000000-0000-4000-8000-000000000422",

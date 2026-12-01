@@ -39,6 +39,7 @@ class QueueReviewTests(HookSubprocessFixture):
         output = StringIO()
         with patch.object(nautical_queue_review.QueueStatusService, "review_payload", return_value=payload), \
              patch.object(sys, "argv", ["nautical review", "--next"]), \
+             patch("builtins.input", return_value="q"), \
              redirect_stdout(output):
             self.assertEqual(nautical_queue_review.main(), 0)
         rendered = output.getvalue()
@@ -67,6 +68,7 @@ class QueueReviewTests(HookSubprocessFixture):
         output = StringIO()
         with patch.object(nautical_queue_review.QueueStatusService, "review_payload", return_value=payload), \
              patch.object(sys, "argv", ["nautical review", "--next"]), \
+             patch("builtins.input", return_value="q"), \
              redirect_stdout(output):
             self.assertEqual(nautical_queue_review.main(), 0)
         rendered = output.getvalue()

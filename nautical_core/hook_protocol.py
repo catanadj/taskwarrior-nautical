@@ -186,6 +186,22 @@ def task_has_modify_nautical_fields(task: dict | None) -> bool:
     return any(_field_has_value(task, field) for field in fields)
 
 
+def task_has_native_recurrence_conflict(task: dict | None) -> bool:
+    if not isinstance(task, dict):
+        return False
+    status = str(task.get("status") or "").strip().lower()
+    has_classic_recurrence = status == "recurring" or _field_has_value(task, "recur")
+    has_iterative_recurrence = status == "iterative" or (
+        _field_has_value(task, "iter")
+        and _field_has_value(task, "iter_type")
+        and any(_field_has_value(task, field) for field in ("due", "scheduled", "wait"))
+    )
+    has_nautical_recurrence = any(
+        _field_has_value(task, field) for field in ("cp", "anchor", "anchor_file")
+    )
+    return (has_classic_recurrence or has_iterative_recurrence) and has_nautical_recurrence
+
+
 def _observation_has_fields(observation: TaskObservation, fields: tuple[str, ...]) -> bool:
     """Classify from decoded field states without thawing the row."""
     if observation is None or not callable(getattr(observation, "field", None)):
@@ -199,6 +215,8 @@ def _observation_has_fields(observation: TaskObservation, fields: tuple[str, ...
 
 def is_safe_nautical_ordinary_modify(old: dict | None, new: dict | None) -> bool:
     if not isinstance(old, dict) or not isinstance(new, dict):
+        return False
+    if task_has_native_recurrence_conflict(new):
         return False
     if not (task_has_modify_nautical_fields(old) or task_has_modify_nautical_fields(new)):
         return False

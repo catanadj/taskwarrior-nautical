@@ -103,6 +103,36 @@ class OnAddHookRouteTests(HookSubprocessFixture):
         self.assertNotIn("[nautical]", diagnostic.stdout)
         self.assertIn("[nautical]", diagnostic.stderr)
 
+    def test_on_add_rejects_classic_recurrence_conflict(self) -> None:
+        task = self._task(
+            status="recurring",
+            recur="1d",
+            rtype="periodic",
+            cp="1d",
+            due="20990105T090000Z",
+        )
+        self._assert_invalid(task, ("Recurrence conflict", "cannot both manage"))
+
+    def test_on_add_rejects_iterative_status_conflict(self) -> None:
+        task = self._task(
+            status="iterative",
+            iter="weekly",
+            iter_type="fixed",
+            cp="1d",
+            due="20990105T090000Z",
+        )
+        self._assert_invalid(task, ("Recurrence conflict", "cannot both manage"))
+
+    def test_on_add_rejects_iterative_fields_conflict(self) -> None:
+        task = self._task(
+            iter="weekly",
+            iter_type="fixed",
+            anchor="w:mon",
+            anchor_mode="skip",
+            scheduled="20990105T090000Z",
+        )
+        self._assert_invalid(task, ("Recurrence conflict", "cannot both manage"))
+
     def test_position_selection_advice_preserves_hook_json(self) -> None:
         expression = "(y:w-1)@in-year=8th"
         result = self._run(

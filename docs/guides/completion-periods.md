@@ -36,10 +36,12 @@ or other non-whole-day intervals are added as exact elapsed time. Fixed
 periods continue to default to `entry + cp period`.
 
 History is read authoritatively by `chainID` and ordered by numeric `link`.
-Missing, malformed, duplicated, or non-adjacent history is never guessed;
-completion and reconcile fail safely into their existing manual-review path.
-Both paths use the same resolver, so a repaired successor receives the same
-due as a normal completion.
+A deleted occurrence, including a native expiry, ends the run of completed
+links used to calculate the interval. Nautical uses the adjacent completions
+after that occurrence, even if they had a different `cp`. The sample can be
+smaller than the requested window. If there is no adjacent completed predecessor,
+or the history needed to calculate the interval is missing or invalid,
+completion and reconcile require manual review. Both paths use the same resolver.
 
 For a cadence that should ignore unusually long or short gaps, use
 `cp:median(x)`:

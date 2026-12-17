@@ -285,6 +285,33 @@ class ChainGenerationContractTests(unittest.TestCase):
         self.assertEqual(metadata["sample_count"], 2)
         self.assertEqual(metadata["window"], 5)
 
+    def test_adaptive_cp_uses_recent_completions_after_an_expired_link(self):
+        rows = (
+            _observation(link=426, cp="3d", status="completed", end="2026-12-06T08:00:00Z"),
+            _observation(link=427, cp="3d", status="completed", end="2026-12-09T08:00:00Z"),
+            _observation(
+                link=428, cp="3d", status="deleted", end="2026-12-14T17:48:44Z",
+                until="2026-12-12T21:00:00Z",
+            ),
+            _observation(link=429, cp="3d", status="completed", end="2026-12-14T19:36:32Z"),
+        )
+
+        class Repository:
+            def chain_snapshot(self, *_args, **_kwargs):
+                return Found(rows, "chainID:chain-a")
+
+        service = ChainGenerationService.from_core(_Core(), task_repository=Repository())
+        for mode in ("avg", "median"):
+            with self.subTest(mode=mode):
+                parent = _task(
+                    cp=f"{mode}(5)", link=430, due="2026-12-17T06:00:00Z",
+                    end="2026-12-17T11:33:31Z",
+                )
+                due, metadata = service.compute_cp_child_due(parent)
+
+                self.assertEqual(due, datetime(2026, 12, 20, 3, 30, 30, tzinfo=timezone.utc))
+                self.assertEqual(metadata["sample_count"], 1)
+
     def test_cp_average_whole_day_preserves_wall_clock_across_dst(self):
         class DstCore(_Core):
             @staticmethod
@@ -326,6 +353,7 @@ class ChainGenerationContractTests(unittest.TestCase):
             for link, end in (
                 (1, "2026-01-01T10:00:00Z"),
                 (3, "2026-01-10T10:00:00Z"),
+                (4, "2026-01-12T10:00:00Z"),
             )
         )
 
@@ -333,11 +361,13 @@ class ChainGenerationContractTests(unittest.TestCase):
             def chain_snapshot(self, *_args, **_kwargs):
                 return Found(rows, "chainID:chain-a")
 
-        parent = _task(cp="avg(5)", link=3, end="2026-01-10T10:00:00Z")
         service = ChainGenerationService.from_core(_Core(), task_repository=Repository())
 
-        with self.assertRaisesRegex(ValueError, "adjacent"):
-            service.compute_cp_child_due(parent)
+        for row in rows[1:]:
+            with self.subTest(link=row["link"]):
+                parent = _task(cp="avg(5)", link=row["link"], end=row["end"])
+                with self.assertRaisesRegex(ValueError, "non-adjacent completed links"):
+                    service.compute_cp_child_due(parent)
 
     def test_cp_median_uses_robust_latest_completion_intervals(self):
         rows = tuple(

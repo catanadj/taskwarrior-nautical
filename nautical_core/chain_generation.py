@@ -288,7 +288,8 @@ class ChainGenerationService:
         if rows is None:
             raise ValueError(f"{history_label} is unavailable for chain {chain_id}")
 
-        entries: dict[int, tuple[Mapping[str, Any], datetime]] = {}
+        entries: dict[int, Mapping[str, Any]] = {}
+        latest_deleted_link = 0
         # Normalize repository observations before probing their fields.  Typed
         # TaskObservation rows expose values through ``to_mapping()`` rather
         # than as attributes, so probing them directly would miss the parent
@@ -311,37 +312,46 @@ class ChainGenerationService:
         for row in raw_rows:
             mapping = self._row_mapping(row, mode=mode)
             status = str(self._row_value(mapping, "status") or "").strip().lower()
-            if status != "completed":
+            if status not in {"completed", "deleted"}:
                 continue
             raw_link = self._row_value(mapping, "link")
             row_link = self.core.coerce_int(raw_link, 0)
+            if status == "deleted":
+                if 0 < row_link < link_no:
+                    latest_deleted_link = max(latest_deleted_link, row_link)
+                continue
             if row_link <= 0:
                 raise ValueError(f"{history_label} has an invalid link")
-            if row_link < 1 or row_link > link_no:
+            if row_link > link_no:
                 continue
-            end_dt, error = self.parse_datetime(self._row_value(mapping, "end"))
-            if error or end_dt is None:
-                raise ValueError(f"{history_label} has invalid end for link {row_link}")
             if row_link in entries:
                 raise ValueError(f"{history_label} has duplicate link {row_link}")
-            entries[row_link] = (mapping, end_dt)
-        if len(entries) < 2:
-            raise ValueError(f"{history_label} needs an adjacent completed predecessor")
-        ordered = sorted(entries.items())
-        if ordered[-1][0] != link_no:
+            entries[row_link] = mapping
+        if link_no not in entries:
             raise ValueError(f"{history_label} does not contain the completing link")
-        if any(right[0] != left[0] + 1 for left, right in zip(ordered, ordered[1:])):
-            raise ValueError(f"{history_label} contains non-adjacent completed links")
-        intervals: list[timedelta] = []
-        for (_left_link, (_left_row, left_end)), (_right_link, (_right_row, right_end)) in zip(
-            ordered, ordered[1:]
-        ):
+        if latest_deleted_link in entries:
+            raise ValueError(f"{history_label} has duplicate link {latest_deleted_link}")
+        # A recorded deletion breaks the run of completions. A missing row
+        # within the sampling window cannot establish the same boundary.
+        first_completed = latest_deleted_link + 1 if latest_deleted_link else min(entries)
+        first_sample = max(first_completed, link_no - window)
+        if first_sample == link_no:
+            raise ValueError(f"{history_label} needs an adjacent completed predecessor")
+        ends: list[datetime] = []
+        for row_link in range(first_sample, link_no + 1):
+            if row_link not in entries:
+                raise ValueError(f"{history_label} contains non-adjacent completed links")
+            end_dt, error = self.parse_datetime(self._row_value(entries[row_link], "end"))
+            if error or end_dt is None:
+                raise ValueError(f"{history_label} has invalid end for link {row_link}")
+            ends.append(end_dt)
+        ordered_seconds: list[float] = []
+        for left_end, right_end in zip(ends, ends[1:]):
             interval = right_end - left_end
             if interval <= timedelta():
                 raise ValueError(f"{history_label} contains non-increasing completion times")
-            intervals.append(interval)
-        selected = intervals[-window:]
-        ordered_seconds = sorted(item.total_seconds() for item in selected)
+            ordered_seconds.append(interval.total_seconds())
+        ordered_seconds.sort()
         middle = len(ordered_seconds) // 2
         if mode == "median":
             if len(ordered_seconds) % 2:
@@ -352,7 +362,7 @@ class ChainGenerationService:
             period_seconds = sum(ordered_seconds) / len(ordered_seconds)
         return timedelta(seconds=period_seconds), {
             "basis": f"end+cp:{mode}({window}) (history)",
-            "sample_count": len(selected),
+            "sample_count": len(ordered_seconds),
             "window": window,
         }
 

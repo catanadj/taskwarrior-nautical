@@ -14,6 +14,12 @@ class FixedCPSequenceToken(TypedDict):
     duration: timedelta
 
 
+class FixedTargetCPSequenceToken(TypedDict):
+    kind: Literal["fix"]
+    raw: str
+    duration: timedelta
+
+
 class RandomCPSequenceToken(TypedDict):
     kind: Literal["rand"]
     raw: str
@@ -39,7 +45,8 @@ class MedianCPSequenceToken(TypedDict):
 
 
 CPSequenceToken: TypeAlias = (
-    FixedCPSequenceToken | RandomCPSequenceToken | AverageCPSequenceToken | MedianCPSequenceToken
+    FixedCPSequenceToken | FixedTargetCPSequenceToken | RandomCPSequenceToken
+    | AverageCPSequenceToken | MedianCPSequenceToken
 )
 
 
@@ -71,6 +78,7 @@ _CP_RE = re.compile(
 )
 _CP_TOKEN_RE = re.compile(r"(?P<sign>[+-]?)(?P<n>\d+)(?P<u>w|d|h|m|s)", re.I)
 _CP_RAND_RE = re.compile(r"^rand\((?P<lo>.+)\.\.(?P<hi>.+)\)$", re.I)
+_CP_FIX_RE = re.compile(r"fix\((?P<duration>.+)\)", re.I)
 _CP_AVG_RE = re.compile(r"^avg\((?P<window>\d+)\)$", re.I)
 _CP_MEDIAN_RE = re.compile(r"^median\((?P<window>\d+)\)$", re.I)
 _CP_JITTER_RE = re.compile(r"^(?P<base>.+)~(?P<spread>.+)$", re.I)
@@ -164,8 +172,22 @@ def _cp_rand_granularity_seconds(lo: timedelta, hi: timedelta) -> int:
     return 1
 
 
+def _fixed_target_duration(part: str) -> timedelta | None:
+    match = _CP_FIX_RE.fullmatch(part)
+    if match is None:
+        return None
+    try:
+        duration = parse_cp_duration(match.group("duration"))
+    except (ValueError, OverflowError):
+        return None
+    return duration if duration is not None and duration > timedelta() else None
+
+
 def _parse_cp_token(part: str) -> CPSequenceToken | None:
     raw = str(part or "").strip()
+    if raw.lower().startswith("fix"):
+        duration = _fixed_target_duration(raw)
+        return {"kind": "fix", "raw": raw, "duration": duration} if duration is not None else None
     median_match = _CP_MEDIAN_RE.fullmatch(raw)
     if median_match is not None:
         window = int(median_match.group("window"))
@@ -236,6 +258,12 @@ def cp_sequence_parse_error(cp: str) -> str | None:
     for idx, part in enumerate(parts, start=1):
         if not part:
             return f"empty duration at position {idx}"
+        if part.lower().startswith("fix"):
+            if _fixed_target_duration(part) is None:
+                return "invalid fixed-target CP: expected fix(<positive duration>)"
+            if raw != part:
+                return "fix(<duration>) must be the only sequence item and cannot be repeated"
+            continue
         median_match = _CP_MEDIAN_RE.fullmatch(part)
         if median_match is not None:
             window = int(median_match.group("window"))
@@ -383,7 +411,7 @@ def cp_sequence_interval_for_token(
     chain_id: str | None = None,
 ) -> timedelta | None:
     canonical_cp = _canonical_cp_sequence(cp)
-    if token.get("kind") == "fixed":
+    if token.get("kind") in {"fixed", "fix"}:
         duration = token.get("duration")
         return duration if isinstance(duration, timedelta) else None
     if token.get("kind") == "rand":

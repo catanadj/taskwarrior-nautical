@@ -9,7 +9,8 @@ and guarded recovery.
 
 Nautical has two recurrence styles:
 
-- **Completion periods (`cp`)** schedule the next task relative to completion.
+- **Completion periods (`cp`)** advance by an interval. Use `fix(...)` to
+  count from the current due or scheduled date.
 - **Calendar anchors (`anchor`)** select dates and times from a calendar rule.
 
 ```bash

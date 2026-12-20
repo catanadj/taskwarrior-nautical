@@ -18,8 +18,10 @@ Nautical creates the next pending task in the same chain. The new task has a
 new UUID and incremented `link`, while `chainID`, recurrence configuration,
 and supported carry fields remain consistent.
 
-Use `cp` when the important question is: **how long after I finish this should
-it return?**
+Use `cp:12d` for twelve days after completion. For a schedule that advances
+from the current due or scheduled date, use a
+[fixed interval](../guides/completion-periods.md#fixed-schedule-from-the-current-target)
+such as `cp:'fix(12d)'`.
 
 ## Calendar task
 

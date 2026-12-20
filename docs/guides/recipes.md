@@ -7,11 +7,13 @@ spaces.
 
 ## Completion periods
 
-Use `cp` when the next task is relative to completion:
+Use `cp` for an interval from completion, or `fix(...)` for an interval from
+the current due or scheduled date.
 
 ```bash
 task add "Every 12 days at the seed time" due:tomorrow+9h cp:12d
 task add "Every 28 elapsed hours" due:today+15h cp:28h
+task add "Every 3 days on the same cadence" due:tomorrow+09:00 cp:'fix(3d)'
 task add "Staged 3d, 20d, 7d, 10d, 3d intervals" cp:"3d,20d,7d,10d,3d" due:today
 task add "Random interval of 3 to 7 days" cp:"rand(3d..7d)" due:today
 task add "About every 14 days, plus or minus 2" cp:"14d~2d" due:today
@@ -26,10 +28,11 @@ task add "Summer project" cp:2d chainUntil:summer-end
 task add "Easter preparation" anchor:"w:mon" chainUntil:easter
 ```
 
-Whole-day periods preserve the seed wall-clock time. Other periods add exact
-elapsed time from the completion or `end` timestamp. See [Completion
-Periods](completion-periods.md) for carry fields, random periods, and
-completion-time examples.
+Whole day periods preserve local clock time. Other periods use exact elapsed
+time. With `fix(3d)`, the successor is due three days after this occurrence's
+due or scheduled date. The successor can already be overdue when you finish
+the task. See [Completion Periods](completion-periods.md) for carry fields
+and more examples.
 
 ## Weekly and daily anchors
 

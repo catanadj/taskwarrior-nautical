@@ -4,7 +4,7 @@
 
 | Need | Field | Example |
 | --- | --- | --- |
-| Completion-relative recurrence | `cp` | `cp:"7d*3,14d"` |
+| Interval recurrence | `cp` | `cp:"7d*3,14d"`, `cp:'fix(3d)'` |
 | Calendar recurrence | `anchor` | `anchor:"w:mon,wed"` |
 | Explicit date files | `anchor_file` | `anchor_file:"events.csv@t=12:00"` |
 | Calendar exclusions | `omit` | `omit:"y:12-24..12-31"` |
@@ -24,6 +24,7 @@ complete marker registry and season-mode behavior.
 | Form | Meaning |
 | --- | --- |
 | `3d`, `8h`, `90m`, `P2W` | Fixed duration |
+| `fix(3d)` | Fixed interval from the current `due` or `scheduled` date |
 | `3d,20d,7d` | Repeating sequence |
 | `7d*3,14d` | Repeat-count sequence |
 | `rand(3d..7d)` | Deterministic bounded duration |

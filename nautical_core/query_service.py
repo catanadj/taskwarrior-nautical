@@ -12,6 +12,7 @@ from typing import Any, Callable, Literal, Mapping, Protocol, TypeAlias, cast
 from .integration_models import Absent, Found
 from .integration_context import IntegrationAccess, IntegrationContext
 from .business_calendar import BusinessCalendar
+from .cp_parser import parse_cp_sequence_tokens
 from .occurrence_outcomes import OccurrenceCollectionResult
 from .recurrence_context import RecurrenceContext
 from .task_codec import TaskCodec
@@ -723,16 +724,14 @@ class OccurrenceQueryService:
             },
         )
 
-    def _reference_utc(self, task: TaskObservation) -> datetime:
-        for field in (("end",) if TaskCodec.normalize_text(_task_value(task, "cp")) else ()) + ("due", "scheduled"):
-            value = _task_raw_value(task, field)
-            if not value:
-                continue
-            parsed, error = self._runtime.datetime_parser.parse(value)
-            if isinstance(parsed, datetime) and parsed.tzinfo is not None and parsed.utcoffset() is not None:
-                return parsed.astimezone(timezone.utc)
-            raise QueryServiceError(f"task {field} is not a valid timezone-aware datetime")
-        raise QueryServiceError("task has no due, scheduled, or completion reference")
+    def _reference_utc(self, task: TaskObservation, field: str) -> datetime:
+        value = _task_raw_value(task, field)
+        if not value:
+            raise QueryServiceError("task has no due, scheduled, or completion reference")
+        parsed, _error = self._runtime.datetime_parser.parse(value)
+        if isinstance(parsed, datetime) and parsed.tzinfo is not None and parsed.utcoffset() is not None:
+            return parsed.astimezone(timezone.utc)
+        raise QueryServiceError(f"task {field} is not a valid timezone-aware datetime")
 
     def _daily_anchor_summary(
         self,
@@ -792,7 +791,13 @@ class OccurrenceQueryService:
             identity = _task_identity(task)
             domain_task = NauticalTask.from_observation(task)
             context = self._context_for(task)
-            reference_utc = self._reference_utc(task)
+            cp = TaskCodec.normalize_text(_task_value(task, "cp"))
+            tokens = parse_cp_sequence_tokens(cp) if cp and _task_value(task, "end") else None
+            fixed_target = bool(tokens and tokens[0]["kind"] == "fix")
+            target_field = "due" if _task_value(task, "due") else "scheduled"
+            uses_end = bool(cp and _task_value(task, "end") and not fixed_target)
+            reference_field = "end" if uses_end else target_field
+            reference_utc = self._reference_utc(task, reference_field)
             evaluated_utc = (
                 _boundary_local(
                     request.evaluation_at.value,
@@ -813,16 +818,12 @@ class OccurrenceQueryService:
                 "chainMax": _task_value(task, "chainMax") or None,
                 "chainUntil": _task_value(task, "chainUntil") or None,
             }
-            recurrence_kind = identity.recurrence_kind
-            reference_field = "end" if recurrence_kind == "cp" and _task_value(task, "end") else (
-                "due" if _task_value(task, "due") else "scheduled"
-            )
             lifecycle_metadata: dict[str, Any] = {
                 "projected": True,
-                "basis": "completion-end" if recurrence_kind == "cp" and _task_value(task, "end") else "task-reference",
+                "basis": "completion-end" if uses_end else "task-reference",
                 "reference_field": reference_field,
                 "reference_utc": reference_utc.isoformat().replace("+00:00", "Z"),
-                "target_field": "scheduled" if not _task_value(task, "due") and _task_value(task, "scheduled") else "due",
+                "target_field": target_field if _task_value(task, target_field) else "due",
                 "child_created": False,
             }
             if request.evaluation_at is not None:
@@ -844,7 +845,7 @@ class OccurrenceQueryService:
                     raise QueryServiceError("chainUntil is not a valid timezone-aware datetime")
                 return candidate.astimezone(timezone.utc) <= limit.astimezone(timezone.utc)
 
-            if TaskCodec.normalize_text(_task_value(task, "cp")):
+            if cp:
                 if request.evaluation_at is not None:
                     projected_end = self._runtime.format_isoz(evaluated_utc)
                 elif not _task_value(task, "end"):

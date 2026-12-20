@@ -11,9 +11,12 @@ cp = period
    | period*N
    | rand(period..period)
    | period~spread
+   | fix(period)
 ```
 
-Examples: `3d`, `7d*3,14d`, `rand(3d..7d)`, and `14d~2d`.
+Examples include `3d`, `7d*3,14d`, `rand(3d..7d)`, `14d~2d`, and `fix(3d)`.
+`fix(period)` is a standalone form that takes one positive duration and
+requires a `due` or `scheduled` date.
 
 ## Calendar expressions
 

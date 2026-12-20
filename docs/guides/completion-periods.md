@@ -1,8 +1,8 @@
 # Completion Periods
 
-Use `cp` when the next link is based on when the current task is completed.
+Use `cp` to advance a chain by an interval when the current task is completed.
 
-## Fixed periods
+## Periods from completion
 
 ```bash
 task add "Trim the grass" cp:12d due:tomorrow+9h
@@ -11,6 +11,23 @@ task add "Equipment check" cp:28h due:today+12h
 
 Accepted period forms include short durations such as `90m`, `12d`, and `2w`,
 plus ISO 8601 durations such as `PT90M`, `P12D`, and `P2W`.
+
+## Fixed schedule from the current target
+
+```bash
+task add "Check the filters" cp:'fix(3d)' due:2027-01-10T09:00
+```
+
+`fix(3d)` advances three days from the current link's `due` (or its
+`scheduled` date if it has no `due`). Set one of those dates when creating
+the task or switching to `fix(...)`. Completing the January 10 task on
+January 17 still creates the January 13 occurrence. Completion and native
+expiration both advance one interval at a time. Editing the current target
+shifts the cadence from that link forward.
+
+Use one positive duration in `fix(...)`. Whole days preserve local clock
+time across daylight saving changes. Other durations use exact elapsed time.
+Chain limits and the usual `scheduled`, `wait`, and `until` offsets still apply.
 
 ## Rolling-average periods
 
@@ -64,9 +81,9 @@ fixed or random steps. For example, use `cp:median(5)` rather than
 Multiples of 24 hours preserve the seed task's local due time. Thus `cp:2d`
 returns at the same local clock time across daylight-saving changes.
 
-Other spans, such as `28h` or `33h`, are exact elapsed additions from the
-completion timestamp. Add or subtract one second to force exact behavior near a
-whole-day period:
+Other spans, such as `28h` or `33h`, use exact elapsed time from completion, or
+from the current due or scheduled date with `fix(...)`. Add or subtract one
+second to force exact behavior near a whole day period.
 
 ```bash
 task add "Exact follow-up" cp:24h+1s

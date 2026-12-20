@@ -242,6 +242,24 @@ class QueryServiceContractsTests(unittest.TestCase):
             ).results[0]
             self.assertEqual(bounded_result.status, "empty", field)
 
+    def test_next_fixed_target_cp_reports_due_as_its_reference(self) -> None:
+        task = {"uuid": "00000000-0000-4000-8000-000000000014", "chainID": "query-fixed", "link": 2,
+                "description": "Fixed CP", "cp": "fix(12h)", "due": "20260110T090000Z",
+                "end": "20260117T100000Z", "status": "completed"}
+
+        class Repository:
+            def by_uuid(self, value, **kwargs):
+                return Found(task, f"uuid:{value}")
+
+        result = OccurrenceQueryService(_uow(Repository()), runtime=_runtime()).query_next(
+            OccurrenceQueryRequest.from_mapping({"operation": "next", "selector": {"uuids": [task["uuid"]]},
+                                                 "at": "2026-01-21T18:00:00Z"})
+        ).results[0]
+        self.assertEqual(result.status, "found")
+        self.assertEqual(result.occurrences[0].utc, datetime(2026, 1, 10, 21, tzinfo=timezone.utc))
+        self.assertEqual(result.lifecycle["reference_field"], "due")
+        self.assertEqual(result.lifecycle["reference_utc"], "2026-01-10T09:00:00Z")
+
     def test_next_daily_skip_mode_reports_selected_slot_and_progress(self) -> None:
         task = {"uuid": "00000000-0000-4000-8000-000000000013", "chainID": "query-daily-progress", "link": 1,
                 "description": "Three daily slots", "anchor": "w:mon..sun@t=09:00,12:00,18:00", "anchor_mode": "skip", "due": "20260824T060000Z", "status": "pending"}

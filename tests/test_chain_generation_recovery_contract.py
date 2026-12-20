@@ -246,6 +246,29 @@ class ChainGenerationContractTests(unittest.TestCase):
         self.assertEqual(due2, datetime(2026, 1, 4, 9, tzinfo=timezone.utc))
         self.assertEqual(metadata2["cp_sequence_step"], 2)
 
+    def test_fixed_target_cp_advances_from_due_for_completion_and_expiry(self):
+        from nautical_core.chain_integrity_lifecycle import compute_expiration_child_due
+
+        expected = datetime(2026, 1, 13, 9, tzinfo=timezone.utc)
+        for end in ("20260109T100000Z", "20260117T100000Z"):
+            with self.subTest(end=end):
+                parent = _task(cp="fix(3d)", due="20260110T090000Z", end=end,
+                               scheduled="20260109T090000Z")
+                due, metadata = self.service.compute_cp_child_due(parent)
+                self.assertEqual((due, metadata["target_field"]), (expected, "due"))
+        expired = _task(cp="fix(3d)", status="deleted", due="20260110T090000Z",
+                        until="20260111T000000Z", end="20260117T100000Z")
+        due, _ = compute_expiration_child_due(expired.observation.to_mapping(), generation=self.service)
+        self.assertEqual(due, expected)
+
+    def test_fixed_target_cp_uses_scheduled_and_preserves_local_days_across_dst(self):
+        with patch.object(timezone_facade, "_local_timezone", ZoneInfo("Europe/Bucharest")):
+            parent = _task(cp="fix(1d)", due=None, scheduled="20260328T070000Z",
+                           end="20260330T100000Z")
+            due, metadata = self.service.compute_cp_child_due(parent)
+        self.assertEqual(due, datetime(2026, 3, 29, 6, tzinfo=timezone.utc))
+        self.assertEqual(metadata["target_field"], "scheduled")
+
     def test_cp_average_uses_one_day_bootstrap_without_history(self):
         parent = _task(cp="avg(5)", due=None, end="2026-01-02T10:00:00Z")
         service = ChainGenerationService.from_core(_Core())

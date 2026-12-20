@@ -159,6 +159,22 @@ class CpSequenceContractTests(unittest.TestCase):
                 self.assertIn("at most 1000", error or "")
                 self.assertIsNone(cp_parser.parse_cp_sequence_tokens(value))
 
+    def test_fix_accepts_one_positive_duration(self) -> None:
+        for value, duration in (("fix(3d)", timedelta(days=3)), ("FIX(PT12H)", timedelta(hours=12))):
+            with self.subTest(value=value):
+                self.assertEqual(cp_parser.parse_cp_sequence_tokens(value), [
+                    {"kind": "fix", "raw": value, "duration": duration},
+                ])
+                self.assertEqual(cp_parser.cp_sequence_interval_for_link(value, 3), duration)
+
+        for value in (
+            "fix()", "fix(0d)", "fix(-3d)", "fix(avg(3))", "fix(9999999999d)",
+            "fix(3d)*1", "3d,fix(2d)", "fix(2d),avg(3)",
+        ):
+            with self.subTest(value=value):
+                self.assertIsNone(cp_parser.parse_cp_sequence_tokens(value))
+                self.assertIn("fix(", cp_parser.cp_sequence_parse_error(value) or "")
+
     def test_link_selection_cycles_and_clamps_boundary_links(self) -> None:
         cp = "3d,20d,7d"
         expected = {

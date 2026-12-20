@@ -1371,10 +1371,15 @@ def render_cp_completion_feedback(
         core=core,
         target_field=feedback.meta.get("target_field") or "due",
     )
-    basis_text = _pretty_basis_cp(
-        new,
-        cp_sequence_interval_for_link=core.cp_sequence_interval_for_link,
-    )
+    basis = feedback.meta.get("basis")
+    if basis in ("due+cp:fix", "scheduled+cp:fix"):
+        field = "scheduled date" if basis == "scheduled+cp:fix" else "due date"
+        basis_text = f"Current {field} + fixed interval"
+    else:
+        basis_text = _pretty_basis_cp(
+            new,
+            cp_sequence_interval_for_link=core.cp_sequence_interval_for_link,
+        )
     if basis_text != "Preserve wall clock (period is multiple of 24h)":
         fb.append(("Basis", basis_text))
     fb.append(("Root", format_root_and_age(new, feedback.now_utc)))

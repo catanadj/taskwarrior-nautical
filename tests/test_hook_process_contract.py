@@ -517,6 +517,34 @@ class HookProcessContractTests(HookSubprocessFixture):
         self.assertEqual(json.loads(process.stdout), new)
         self.assertEqual(process.stderr, "")
 
+    def test_fixed_target_cp_add_and_modify_require_a_date(self) -> None:
+        task = {
+            "uuid": "00000000-0000-4000-8000-000000000426",
+            "description": "Fix protocol",
+            "status": "pending",
+            "cp": "fix(3d)",
+        }
+        missing = self.run_hook("on-add.nautical", json.dumps(task) + "\n")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertEqual(missing.stdout, "")
+        self.assertIn("requires due or scheduled", missing.stderr)
+
+        scheduled = dict(task, scheduled="20990110T090000Z")
+        added = self.run_hook("on-add.nautical", json.dumps(scheduled) + "\n")
+        self.assertEqual(added.returncode, 0, added.stderr)
+        active = json.loads(added.stdout)
+        self.assertEqual(active["scheduled"], scheduled["scheduled"])
+        self.assertNotIn("due", active)
+        self.assertIn("2099-01-13", added.stderr)
+
+        for updates in ({"scheduled": None}, {"cp": "fix(0d)"}):
+            with self.subTest(updates=updates):
+                edit = self.run_hook("on-modify.nautical", json.dumps(active) + "\n" +
+                                     json.dumps(dict(active, **updates)) + "\n")
+                self.assertNotEqual(edit.returncode, 0)
+                self.assertEqual(edit.stdout, "")
+                self.assertIn("fix(", edit.stderr)
+
     def test_on_modify_manual_delete_persists_chain_off(self) -> None:
         old = {
             "uuid": "00000000-0000-4000-8000-000000000422",

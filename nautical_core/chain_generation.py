@@ -397,14 +397,15 @@ class ChainGenerationService:
             raise ValueError(f"cp field: {reason} (expected: 3d, 2w, 1h, etc.)")
         link_no = self.core.coerce_int(parent.get("link"), 1)
         seq_idx = (max(1, link_no) - 1) % len(tokens)
+        token = tokens[seq_idx]
         adaptive_metadata: dict[str, Any] = {}
-        if tokens[seq_idx].get("kind") in {"avg", "median"}:
-            window = int(tokens[seq_idx].get("window") or 0)
-            mode = str(tokens[seq_idx].get("kind") or "avg")
+        if token.get("kind") in {"avg", "median"}:
+            window = int(token.get("window") or 0)
+            mode = str(token.get("kind") or "avg")
             interval, adaptive_metadata = self._adaptive_cp_interval(parent, window, mode=mode)
         else:
             interval = self.core.cp_sequence_interval_for_token(
-                tokens[seq_idx],
+                token,
                 cp=duration,
                 link_no=link_no,
                 token_index=seq_idx,
@@ -412,6 +413,17 @@ class ChainGenerationService:
             )
         if not interval:
             return None, None
+        if token.get("kind") == "fix":
+            target_field = self._recurrence_anchor_field(parent)
+            target, error = self.parse_datetime(parent.get(target_field))
+            if error or target is None:
+                raise ValueError(f"cp:fix(...) requires valid due or scheduled: {error or 'date missing'}")
+            evaluator = self._task_scheduler(parent).session.evaluator
+            return evaluator.project_cp_interval(target, interval), {
+                "period": duration,
+                "basis": f"{target_field}+cp:fix",
+                "target_field": target_field,
+            }
         end_dt, error = self.parse_datetime(parent.get("end"))
         if error:
             raise ValueError(f"end field: {error}")

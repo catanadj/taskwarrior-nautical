@@ -275,6 +275,25 @@ def validate_anchor_mode_domain(value: ValidationInput) -> tuple[ValidationFindi
     return ()
 
 
+def validate_fixed_target_cp(value: ValidationInput) -> tuple[ValidationFinding, ...]:
+    task = value.current
+    cp = str(task.get("cp") or "").strip()
+    if not any(part.lstrip().lower().startswith("fix") for part in cp.split(",")):
+        return ()
+    from .cp_parser import cp_sequence_parse_error
+
+    error = cp_sequence_parse_error(cp)
+    if error:
+        return (_finding("cp_invalid", "cp", error, "Use a single positive duration, such as fix(3d)."),)
+    target_field = "due" if task.get("due") else "scheduled"
+    if not isinstance(task.field(target_field).value, TaskTimestamp):
+        return (_finding(
+            "cp_target_required", target_field, "cp:fix(...) requires due or scheduled.",
+            "Set a date to start the fixed period.",
+        ),)
+    return ()
+
+
 def validate_chain_limits_domain(value: ValidationInput) -> tuple[ValidationFinding, ...]:
     raw = value.current.get("chainMax")
     if raw in (None, ""):
@@ -374,6 +393,7 @@ DEFAULT_DOMAIN_RULES: tuple[tuple[ValidationStage, ValidationRule], ...] = (
     (ValidationStage.DOMAIN, validate_recurrence_exclusivity),
     (ValidationStage.DOMAIN, validate_anchor_mode_domain),
     (ValidationStage.DOMAIN, validate_chain_limits_domain),
+    (ValidationStage.DOMAIN, validate_fixed_target_cp),
 )
 
 

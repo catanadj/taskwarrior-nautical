@@ -45,11 +45,13 @@ and `nautical reconcile`.
 
 ## Two Ways To Repeat
 
-Use `cp` when the next task follows a period from completion:
+Use `cp` to advance a chain by an interval. `cp:12d` counts from completion.
+`cp:'fix(3d)'` counts from the current due or scheduled date.
 
 ```bash
 task add "Mow lawn" cp:12d
 task add "Take vitamin" cp:8h
+task add "Check filters" cp:'fix(3d)' due:tomorrow+09:00
 ```
 
 Use `anchor` when it belongs on the calendar:
@@ -60,10 +62,8 @@ task add "Monthly report" anchor:"m:1"  # first day of the month
 task add "Anniversary" anchor:"y:04-12"
 ```
 
-That is enough to begin. `cp` is for “after this long”; `anchor` is for “on
-these dates.” Together they are a small doorway into routines as precise and
-individual as real life requires. The documentation site holds the deeper
-grammar and ready-to-adapt examples whenever you need them.
+The documentation site holds the deeper grammar and ready-to-adapt examples
+whenever you need them.
 
 ## Documentation
 

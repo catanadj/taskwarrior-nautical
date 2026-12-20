@@ -45,8 +45,9 @@ This distinction matters for tools:
 ## Time model
 
 Calendar expressions are evaluated in the configured local timezone and stored
-as UTC Taskwarrior timestamps. Day- and week-sized completion periods preserve
-the seed wall-clock time; other periods are exact additions from completion.
+as UTC Taskwarrior timestamps. Plain completion periods advance from completion.
+`fix(...)` advances from the current due or scheduled date. Whole day intervals
+preserve local clock time, and other intervals use exact elapsed time.
 
 Timezone, astronomy, calendar, preset, or file configuration that affects a
 schedule is validated before mutation. Nautical fails closed when it cannot

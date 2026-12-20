@@ -51,7 +51,6 @@ Use `cp` to advance a chain by an interval. `cp:12d` counts from completion.
 ```bash
 task add "Mow lawn" cp:12d
 task add "Take vitamin" cp:8h
-task add "Check filters" cp:'fix(3d)' due:tomorrow+09:00
 ```
 
 Use `anchor` when it belongs on the calendar:

@@ -335,6 +335,27 @@ class ChainGenerationContractTests(unittest.TestCase):
                 self.assertEqual(due, datetime(2026, 12, 20, 3, 30, 30, tzinfo=timezone.utc))
                 self.assertEqual(metadata["sample_count"], 1)
 
+    def test_adaptive_cp_ignores_duplicate_deleted_link_outside_recent_window(self):
+        rows = (
+            _observation(link=43, cp="P15D", status="completed", end="2026-02-14T11:43:55Z"),
+            _observation(link=43, cp="P12D", status="deleted", end="2026-01-31T11:10:27Z"),
+            _observation(link=66, cp="avg(3)", status="completed", end="2026-11-17T11:40:40Z"),
+            _observation(link=67, cp="avg(3)", status="completed", end="2026-11-30T11:51:41Z"),
+            _observation(link=68, cp="avg(3)", status="completed", end="2026-12-12T17:20:44Z"),
+        )
+
+        class Repository:
+            def chain_snapshot(self, *_args, **_kwargs):
+                return Found(rows, "chainID:chain-a")
+
+        parent = _task(cp="avg(3)", link=69, end="2026-12-25T06:21:05Z")
+        service = ChainGenerationService.from_core(_Core(), task_repository=Repository())
+
+        due, metadata = service.compute_cp_child_due(parent)
+
+        self.assertEqual(due, datetime(2027, 1, 6, 20, 34, 33, tzinfo=timezone.utc))
+        self.assertEqual(metadata["sample_count"], 3)
+
     def test_cp_average_whole_day_preserves_wall_clock_across_dst(self):
         class DstCore(_Core):
             @staticmethod

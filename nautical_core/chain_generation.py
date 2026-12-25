@@ -329,12 +329,13 @@ class ChainGenerationService:
             entries[row_link] = mapping
         if link_no not in entries:
             raise ValueError(f"{history_label} does not contain the completing link")
-        if latest_deleted_link in entries:
+        window_start = link_no - window
+        if latest_deleted_link >= window_start and latest_deleted_link in entries:
             raise ValueError(f"{history_label} has duplicate link {latest_deleted_link}")
         # A recorded deletion breaks the run of completions. A missing row
         # within the sampling window cannot establish the same boundary.
         first_completed = latest_deleted_link + 1 if latest_deleted_link else min(entries)
-        first_sample = max(first_completed, link_no - window)
+        first_sample = max(first_completed, window_start)
         if first_sample == link_no:
             raise ValueError(f"{history_label} needs an adjacent completed predecessor")
         ends: list[datetime] = []
